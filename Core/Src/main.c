@@ -1,17 +1,30 @@
 #include "main.h"
 #include "gpio.h"
-
-/* Button state */
-#define BUTTON_RELEASED                    0U
-#define BUTTON_PRESSED                     1U
-/* Private variables ---------------------------------------------------------*/
-
-__IO uint32_t BspButtonState = BUTTON_RELEASED;
+#include "stm32l476xx.h"
+#include "stm32l4xx_hal_gpio.h"
+#include "stm32l4xx_nucleo.h"
 
 /* Private function prototypes -----------------------------------------------*/
 void SystemClock_Config(void);
+// void LED_Init(Led_TypeDef Led);
 
 /* Private user code ---------------------------------------------------------*/
+void LED_Init(uint16_t pin, GPIO_TypeDef *port) {
+  GPIO_InitTypeDef  GPIO_InitStruct = {0};
+
+  // Enable clock
+  // LEDx_GPIO_CLK_ENABLE(Led);
+
+  GPIO_InitStruct.Pin = pin;
+  GPIO_InitStruct.Mode = GPIO_MODE_OUTPUT_PP;
+  GPIO_InitStruct.Pull = GPIO_NOPULL;
+  GPIO_InitStruct.Speed = GPIO_SPEED_FREQ_HIGH;
+  HAL_GPIO_Init(port, &GPIO_InitStruct);
+}
+
+void LED_On(uint16_t pin, GPIO_TypeDef *port) {HAL_GPIO_WritePin(port, pin, GPIO_PIN_SET);}
+void LED_Off(uint16_t pin, GPIO_TypeDef *port) {HAL_GPIO_WritePin(port, pin, GPIO_PIN_RESET);}
+void LED_Toggle(uint16_t pin, GPIO_TypeDef *port) {HAL_GPIO_TogglePin(port, pin);}
 
 /**
   * @brief  The application entry point.
@@ -25,6 +38,21 @@ int main(void)
   SystemClock_Config();
   /* Initialize all configured peripherals */
   MX_GPIO_Init();
+
+  struct LED_Pin {
+    uint16_t pin;
+    GPIO_TypeDef *port;
+  };
+
+  struct LED_Pin led_green;
+  led_green.pin = GPIO_PIN_5;
+  led_green.port = GPIOA;
+
+  // Init LED
+  LED_Init(led_green.pin, led_green.port);
+  LED_On(led_green.pin, led_green.port);
+
+
 
 }
 
@@ -80,19 +108,6 @@ void SystemClock_Config(void)
 /* USER CODE BEGIN 4 */
 
 /* USER CODE END 4 */
-
-/**
-  * @brief EXTI line detection callbacks
-  * @param GPIO_Pin: Specifies the pins connected EXTI line
-  * @retval None
-  */
-void HAL_GPIO_EXTI_Callback(uint16_t GPIO_Pin)
-{
-  if(GPIO_Pin==USER_BUTTON_PIN)
-  {
-    BspButtonState = BUTTON_PRESSED;
-  }
-}
 
 /**
   * @brief  This function is executed in case of error occurrence.
