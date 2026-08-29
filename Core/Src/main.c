@@ -1,6 +1,8 @@
 #include "main.h"
 #include "gpio.h"
 #include "stm32l476xx.h"
+#include "stm32l4xx_hal.h"
+#include "stm32l4xx_hal_cortex.h"
 #include "stm32l4xx_hal_gpio.h"
 #include "stm32l4xx_nucleo.h"
 
@@ -13,7 +15,7 @@ void LED_Init(uint16_t pin, GPIO_TypeDef *port) {
   GPIO_InitTypeDef  GPIO_InitStruct = {0};
 
   // Enable clock
-  // FIX ME!
+  // FIXME: I am not dynamic
   LED2_GPIO_CLK_ENABLE();
 
   GPIO_InitStruct.Pin = pin;
@@ -26,6 +28,39 @@ void LED_Init(uint16_t pin, GPIO_TypeDef *port) {
 void LED_On(uint16_t pin, GPIO_TypeDef *port) {HAL_GPIO_WritePin(port, pin, GPIO_PIN_SET);}
 void LED_Off(uint16_t pin, GPIO_TypeDef *port) {HAL_GPIO_WritePin(port, pin, GPIO_PIN_RESET);}
 void LED_Toggle(uint16_t pin, GPIO_TypeDef *port) {HAL_GPIO_TogglePin(port, pin);}
+
+void BTN_Init(uint16_t pin, GPIO_TypeDef *port) {
+  GPIO_InitTypeDef GPIO_InitStruct = {0};
+
+  // enable clock
+  USER_BUTTON_GPIO_CLK_ENABLE();
+
+  GPIO_InitStruct.Pin = pin;
+  GPIO_InitStruct.Mode = GPIO_MODE_IT_FALLING;
+  GPIO_InitStruct.Pull = GPIO_NOPULL;
+  GPIO_InitStruct.Speed = GPIO_SPEED_FREQ_HIGH;
+  HAL_GPIO_Init(port, &GPIO_InitStruct);
+
+  // Enable and set button EXTI interrupt to the lowest priority
+  HAL_NVIC_SetPriority(EXTI15_10_IRQn, 0x0F,0);
+  HAL_NVIC_EnableIRQ(EXTI15_10_IRQn);
+}
+
+#define BUTTON_RELEASED 0U
+#define BUTTON_PRESSED 1U
+
+__IO uint32_t button_state = BUTTON_RELEASED;
+
+typedef struct LED {
+  uint16_t pin;
+} LED_t;
+
+#define NUM_LEDS  3
+LED_t leds[NUM_LEDS] = {
+  {GPIO_PIN_5}, 
+  {GPIO_PIN_6}, 
+  {GPIO_PIN_7},
+};
 
 /**
   * @brief  The application entry point.
@@ -40,27 +75,38 @@ int main(void)
   /* Initialize all configured peripherals */
   MX_GPIO_Init();
 
-  struct LED_Pin {
-    uint16_t pin;
-    GPIO_TypeDef *port;
-  };
+  BTN_Init(GPIO_PIN_13, GPIOC);
 
-  struct LED_Pin led_green;
-  led_green.pin = GPIO_PIN_5;
-  led_green.port = GPIOA;
+  for (int i = 0; i < NUM_LEDS; i++) {
+    LED_Init(leds[i].pin, GPIOA);
+  }
+  
 
-  LED_Init(led_green.pin, led_green.port);
-  LED_On(led_green.pin, led_green.port);
-
+  __IO uint8_t btn_press_count = 0;
+  __IO uint16_t target_led_pin = leds[btn_press_count].pin;
 
   while (1) {
-    LED_Toggle(led_green.pin, led_green.port);
-  for (int i = 0; i < 1500000; i++);
-    LED_Toggle(led_green.pin, led_green.port);
-  for (int i = 0; i < 1500000; i++);
+    // button is pullup
+    if (button_state == BUTTON_PRESSED) {
+      button_state = BUTTON_RELEASED;
+      btn_press_count++;
+      LED_Off(target_led_pin, GPIOA);
+      if (btn_press_count < NUM_LEDS) {
+        target_led_pin = leds[btn_press_count].pin;
+      } else {
+        target_led_pin = leds[0].pin;
+        btn_press_count = 0;
+      }
+    }
+      LED_Toggle(target_led_pin, GPIOA);
+      HAL_Delay(250);
   }
+}
 
-
+void HAL_GPIO_EXTI_Callback(uint16_t GPIO_Pin) {
+  if(GPIO_Pin==GPIO_PIN_13) {
+    button_state = BUTTON_PRESSED;
+  }
 }
 
 /**
