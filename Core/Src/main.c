@@ -13,7 +13,8 @@ void LED_Init(uint16_t pin, GPIO_TypeDef *port) {
   GPIO_InitTypeDef  GPIO_InitStruct = {0};
 
   // Enable clock
-  // LEDx_GPIO_CLK_ENABLE(Led);
+  // FIX ME!
+  LED2_GPIO_CLK_ENABLE();
 
   GPIO_InitStruct.Pin = pin;
   GPIO_InitStruct.Mode = GPIO_MODE_OUTPUT_PP;
@@ -54,9 +55,9 @@ int main(void)
 
   while (1) {
     LED_Toggle(led_green.pin, led_green.port);
-  for (int i = 0; i < 1000000; i++);
+  for (int i = 0; i < 1500000; i++);
     LED_Toggle(led_green.pin, led_green.port);
-  for (int i = 0; i < 1000000; i++);
+  for (int i = 0; i < 1500000; i++);
   }
 
 
