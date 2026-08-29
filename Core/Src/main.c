@@ -1,66 +1,72 @@
+/* USER CODE BEGIN Header */
+/**
+  ******************************************************************************
+  * @file           : main.c
+  * @brief          : Main program body
+  ******************************************************************************
+  * @attention
+  *
+  * Copyright (c) 2026 STMicroelectronics.
+  * All rights reserved.
+  *
+  * This software is licensed under terms that can be found in the LICENSE file
+  * in the root directory of this software component.
+  * If no LICENSE file comes with this software, it is provided AS-IS.
+  *
+  ******************************************************************************
+  */
+/* USER CODE END Header */
+/* Includes ------------------------------------------------------------------*/
 #include "main.h"
-#include "gpio.h"
-#include "stm32l476xx.h"
-#include "stm32l4xx_hal.h"
-#include "stm32l4xx_hal_cortex.h"
 #include "stm32l4xx_hal_gpio.h"
-#include "stm32l4xx_nucleo.h"
+#include "stm32l4xx_hal_tim.h"
+#include "tim.h"
+#include "gpio.h"
+
+/* Private includes ----------------------------------------------------------*/
+/* USER CODE BEGIN Includes */
+
+/* USER CODE END Includes */
+
+/* Private typedef -----------------------------------------------------------*/
+/* USER CODE BEGIN PTD */
+
+/* USER CODE END PTD */
+
+/* Private define ------------------------------------------------------------*/
+/* USER CODE BEGIN PD */
+
+/* USER CODE END PD */
+
+/* Private macro -------------------------------------------------------------*/
+
+/* Button state */
+#define BUTTON_RELEASED                    0U
+#define BUTTON_PRESSED                     1U
+#define num_blink_rates                    6U
+
+/* USER CODE BEGIN PM */
+
+/* USER CODE END PM */
+
+/* Private variables ---------------------------------------------------------*/
+
+__IO uint32_t BspButtonState = BUTTON_RELEASED;
+
+/* USER CODE BEGIN PV */
+
+/* USER CODE END PV */
 
 /* Private function prototypes -----------------------------------------------*/
 void SystemClock_Config(void);
-// void LED_Init(Led_TypeDef Led);
+/* USER CODE BEGIN PFP */
+
+/* USER CODE END PFP */
 
 /* Private user code ---------------------------------------------------------*/
-void LED_Init(uint16_t pin, GPIO_TypeDef *port) {
-  GPIO_InitTypeDef  GPIO_InitStruct = {0};
+/* USER CODE BEGIN 0 */
 
-  // Enable clock
-  // FIXME: I am not dynamic
-  LED2_GPIO_CLK_ENABLE();
-
-  GPIO_InitStruct.Pin = pin;
-  GPIO_InitStruct.Mode = GPIO_MODE_OUTPUT_PP;
-  GPIO_InitStruct.Pull = GPIO_NOPULL;
-  GPIO_InitStruct.Speed = GPIO_SPEED_FREQ_HIGH;
-  HAL_GPIO_Init(port, &GPIO_InitStruct);
-}
-
-void LED_On(uint16_t pin, GPIO_TypeDef *port) {HAL_GPIO_WritePin(port, pin, GPIO_PIN_SET);}
-void LED_Off(uint16_t pin, GPIO_TypeDef *port) {HAL_GPIO_WritePin(port, pin, GPIO_PIN_RESET);}
-void LED_Toggle(uint16_t pin, GPIO_TypeDef *port) {HAL_GPIO_TogglePin(port, pin);}
-
-void BTN_Init(uint16_t pin, GPIO_TypeDef *port) {
-  GPIO_InitTypeDef GPIO_InitStruct = {0};
-
-  // enable clock
-  USER_BUTTON_GPIO_CLK_ENABLE();
-
-  GPIO_InitStruct.Pin = pin;
-  GPIO_InitStruct.Mode = GPIO_MODE_IT_FALLING;
-  GPIO_InitStruct.Pull = GPIO_NOPULL;
-  GPIO_InitStruct.Speed = GPIO_SPEED_FREQ_HIGH;
-  HAL_GPIO_Init(port, &GPIO_InitStruct);
-
-  // Enable and set button EXTI interrupt to the lowest priority
-  HAL_NVIC_SetPriority(EXTI15_10_IRQn, 0x0F,0);
-  HAL_NVIC_EnableIRQ(EXTI15_10_IRQn);
-}
-
-#define BUTTON_RELEASED 0U
-#define BUTTON_PRESSED 1U
-
-__IO uint32_t button_state = BUTTON_RELEASED;
-
-typedef struct LED {
-  uint16_t pin;
-} LED_t;
-
-#define NUM_LEDS  3
-LED_t leds[NUM_LEDS] = {
-  {GPIO_PIN_5}, 
-  {GPIO_PIN_6}, 
-  {GPIO_PIN_7},
-};
+/* USER CODE END 0 */
 
 /**
   * @brief  The application entry point.
@@ -68,44 +74,73 @@ LED_t leds[NUM_LEDS] = {
   */
 int main(void)
 {
+
+  /* USER CODE BEGIN 1 */
+
+  /* USER CODE END 1 */
+
+  /* MCU Configuration--------------------------------------------------------*/
+
   /* Reset of all peripherals, Initializes the Flash interface and the Systick. */
   HAL_Init();
+
+  /* USER CODE BEGIN Init */
+
+  /* USER CODE END Init */
+
   /* Configure the system clock */
   SystemClock_Config();
+
+  /* USER CODE BEGIN SysInit */
+
+  /* USER CODE END SysInit */
+
   /* Initialize all configured peripherals */
   MX_GPIO_Init();
+  MX_TIM16_Init();
+  /* USER CODE BEGIN 2 */
 
-  BTN_Init(GPIO_PIN_13, GPIOC);
+  /* USER CODE END 2 */
 
-  for (int i = 0; i < NUM_LEDS; i++) {
-    LED_Init(leds[i].pin, GPIOA);
-  }
-  
+  /* Initialize leds */
+  BSP_LED_Init(LED_GREEN);
 
-  __IO uint8_t btn_press_count = 0;
-  __IO uint16_t target_led_pin = leds[btn_press_count].pin;
+  /* Initialize USER push-button, will be used to trigger an interrupt each time it's pressed.*/
+  BSP_PB_Init(BUTTON_USER, BUTTON_MODE_EXTI);
 
-  while (1) {
-    // button is pullup
-    if (button_state == BUTTON_PRESSED) {
-      button_state = BUTTON_RELEASED;
-      btn_press_count++;
-      LED_Off(target_led_pin, GPIOA);
-      if (btn_press_count < NUM_LEDS) {
-        target_led_pin = leds[btn_press_count].pin;
-      } else {
-        target_led_pin = leds[0].pin;
-        btn_press_count = 0;
+  /* USER CODE BEGIN BSP */
+
+  /* -- Sample board code to switch on leds ---- */
+  BSP_LED_On(LED_GREEN);
+
+  // start timer
+  HAL_TIM_Base_Start(&htim16); 
+
+  uint32_t blink_rates[num_blink_rates] = {1, 60, 120, 240, 480, 1000};
+  uint8_t btn_press_counter = 0;
+  uint32_t led_blink_rate = blink_rates[btn_press_counter];
+
+  uint16_t timer_val = __HAL_TIM_GET_COUNTER(&htim16);
+  /* USER CODE END BSP */
+
+  /* Infinite loop */
+  /* USER CODE BEGIN WHILE */
+  while (1)
+  {
+    if (BspButtonState == BUTTON_PRESSED) 
+    {
+      BspButtonState = BUTTON_RELEASED;
+      btn_press_counter++;
+      if (btn_press_counter >= num_blink_rates) {
+        btn_press_counter = 0; 
       }
+      led_blink_rate = blink_rates[btn_press_counter];
     }
-      LED_Toggle(target_led_pin, GPIOA);
-      HAL_Delay(250);
-  }
-}
-
-void HAL_GPIO_EXTI_Callback(uint16_t GPIO_Pin) {
-  if(GPIO_Pin==GPIO_PIN_13) {
-    button_state = BUTTON_PRESSED;
+    // convert hx to khz
+    if (__HAL_TIM_GET_COUNTER(&htim16) - timer_val >= 10000/led_blink_rate) {
+      HAL_GPIO_TogglePin(GPIOA, GPIO_PIN_5);
+      timer_val = __HAL_TIM_GET_COUNTER(&htim16);
+    }
   }
 }
 
@@ -161,6 +196,19 @@ void SystemClock_Config(void)
 /* USER CODE BEGIN 4 */
 
 /* USER CODE END 4 */
+
+/**
+  * @brief EXTI line detection callbacks
+  * @param GPIO_Pin: Specifies the pins connected EXTI line
+  * @retval None
+  */
+void HAL_GPIO_EXTI_Callback(uint16_t GPIO_Pin)
+{
+  if(GPIO_Pin==USER_BUTTON_PIN)
+  {
+    BspButtonState = BUTTON_PRESSED;
+  }
+}
 
 /**
   * @brief  This function is executed in case of error occurrence.
