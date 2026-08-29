@@ -48,10 +48,16 @@ int main(void)
   led_green.pin = GPIO_PIN_5;
   led_green.port = GPIOA;
 
-  // Init LED
   LED_Init(led_green.pin, led_green.port);
   LED_On(led_green.pin, led_green.port);
 
+
+  while (1) {
+    LED_Toggle(led_green.pin, led_green.port);
+  for (int i = 0; i < 1000000; i++);
+    LED_Toggle(led_green.pin, led_green.port);
+  for (int i = 0; i < 1000000; i++);
+  }
 
 
 }
